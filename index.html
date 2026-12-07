@@ -83,9 +83,26 @@ h2{font-size:12px;margin:0;font-weight:500;color:var(--sub)}
 .legend span{display:flex;align-items:center;gap:5px}.legend i{width:8px;height:8px;border-radius:2px}
 .sl{display:grid;grid-template-columns:4.6em 34px minmax(0,1fr) 34px 4.4em;align-items:center;gap:6px;padding:7px 0;border-top:1px solid var(--line)}
 .sl:first-of-type{margin-top:12px}
-.tag{display:flex;flex-direction:column;line-height:1.15}
+.tag{display:flex;flex-direction:column;line-height:1.15;gap:1px}
+.tag .tl{display:flex;align-items:baseline;gap:4px;white-space:nowrap}
 .tag em{font-style:normal;color:var(--k);font-weight:700;font-size:16px}
-.tag small{font-size:11px;color:var(--sub)}
+.tag small{font-size:10.5px;color:var(--sub)}
+/* P・F・C個別の「指定なし」 */
+.macro-ignore-control{display:inline-flex;align-items:center;gap:4px;color:var(--sub);font-size:11px;font-weight:400;line-height:1.2;white-space:nowrap;cursor:pointer;user-select:none;min-height:24px;margin:-2px 0 -4px;padding-right:4px}
+.macro-ignore-control input[type=checkbox]{appearance:none;-webkit-appearance:none;display:inline-grid;place-content:center;width:14px;height:14px;min-width:14px;margin:0;padding:0;border:1px solid var(--sub);border-radius:3px;background:var(--card);cursor:pointer}
+.macro-ignore-control input[type=checkbox]:checked{background:var(--ink);border-color:var(--ink)}
+.macro-ignore-control input[type=checkbox]:checked::after{content:"";width:7px;height:4px;border-left:2px solid var(--bg);border-bottom:2px solid var(--bg);transform:translateY(-1px) rotate(-45deg)}
+.macro-ignore-control input[type=checkbox]:focus-visible{outline:2px solid var(--c);outline-offset:3px}
+.sl.is-macro-ignored .pm,.sl.is-macro-ignored input[type=range],.sl.is-macro-ignored .num{opacity:.35}
+.sl.is-macro-ignored .pm,.sl.is-macro-ignored input[type=range]{cursor:default}
+.sl.is-macro-ignored .macro-ignore-control{color:var(--ink);font-weight:500}
+.macro-value-shell{position:relative}
+.macro-value-shell.is-ignored input{color:transparent;-webkit-text-fill-color:transparent}
+.macro-value-shell.is-ignored::after{content:"―";position:absolute;inset:0;display:grid;place-items:center;color:var(--sub);font-size:18px;font-weight:600;pointer-events:none}
+.legend .ig{color:var(--sub)}
+.mnote{font-size:11px;color:var(--sub);margin:-2px 0 0}
+.m .bar.none{background:transparent}
+.ignote{font-size:11px;color:var(--sub);margin:8px 0 0}
 .num{display:flex;align-items:baseline;justify-content:flex-end;gap:2px}
 .num input{width:100%;font-size:19px;font-weight:700;text-align:right;border:1px solid var(--line);border-radius:var(--r2);padding:4px 6px;background:var(--bg);color:var(--ink);min-height:38px}
 .num span{color:var(--sub);font-size:11px}
@@ -212,7 +229,7 @@ td .lk{min-height:28px;padding:0 10px}
 @media(min-width:920px){.peek{display:none}body{padding-bottom:0}}
 .toast{position:fixed;left:50%;bottom:90px;transform:translate(-50%,16px);opacity:0;background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;font-size:13px;transition:.25s;pointer-events:none;z-index:30;max-width:calc(100vw - 32px)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
-@media(max-width:370px){.sl{grid-template-columns:3.6em 32px minmax(0,1fr) 32px 4em;gap:5px}.tag small{display:none}}
+@media(max-width:370px){.sl{grid-template-columns:3.6em 32px minmax(0,1fr) 32px 4em;gap:5px}.tag small{display:none}.macro-ignore-control{font-size:10px;gap:3px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -237,6 +254,7 @@ td .lk{min-height:28px;padding:0 10px}
 <div class="opts">
 <div class="opt"><span>品数</span><div class="seg" id="maxN"></div></div>
 <div class="opt"><span>優先</span><div class="seg" id="mode"></div></div>
+<p class="mnote" id="modeNote" hidden>カロリー優先はP・F・Cすべてを指定すると使えます</p>
 <div class="opt"><span>超過</span><div class="seg" id="over"></div></div>
 <div class="opt"><label for="area">地域</label><select id="area"></select></div>
 </div>
@@ -290,9 +308,28 @@ const $=id=>document.getElementById(id);
 const kc=(p,f,c)=>Math.round(p*4+f*9+c*4);
 const f1=v=>(Math.round(v*10)/10).toString();
 let DATA=null;
-let st={store:'seven',P:40,F:10,C:80,maxN:3,mode:'pfc',budget:0,salt:0,over:'t5',noDup:false,ex:[],pin:{},area:'',mainCat:'carb'};
+/* P・F・C個別の「指定なし」。数値（st.P など）はそのまま残し、指定なしかどうかだけを st.ignoreMacros で持つ */
+const OPTIONAL_MACRO_KEYS=Object.freeze(['P','F','C']);
+function normalizeIgnoreMacros(v){const s=v&&typeof v==='object'?v:{};return{P:s.P===true,F:s.F===true,C:s.C===true}}
+function isMacroIgnored(k){return OPTIONAL_MACRO_KEYS.includes(k)&&st.ignoreMacros?.[k]===true}
+function getActiveMacroKeys(){return OPTIONAL_MACRO_KEYS.filter(k=>!isMacroIgnored(k))}
+function hasIgnoredMacros(){return OPTIONAL_MACRO_KEYS.some(isMacroIgnored)}
+function hasActiveMacros(){return getActiveMacroKeys().length>0}
+function setMacroIgnored(k,on){if(!OPTIONAL_MACRO_KEYS.includes(k))return false;const n=normalizeIgnoreMacros(st.ignoreMacros);n[k]=on===true;st.ignoreMacros=n;return true}
+function resetIgnoredMacros(){st.ignoreMacros={P:false,F:false,C:false}}
+// 指定なしがあると食事全体の目標カロリーが決まらないので、カロリー優先は使えない
+function normalizeOptionalSearchMode(){if(hasIgnoredMacros()&&st.mode==='kcal')st.mode='pfc'}
+// シェアURLの ig（例: ig=PC）
+function encodeOptionalMacros(){return OPTIONAL_MACRO_KEYS.filter(isMacroIgnored).join('')}
+function decodeOptionalMacros(raw){const v=typeof raw==='string'?raw.toUpperCase():'';
+  if(!/^[PFC]{0,3}$/.test(v)||new Set(v).size!==v.length)return{P:false,F:false,C:false};
+  return{P:v.includes('P'),F:v.includes('F'),C:v.includes('C')}}
+// 指定している栄養成分だけのカロリー換算（P・C×4、F×9）
+function activeKcal(T){const g=st.ignoreMacros||{};return Math.round((g.P?0:T.P*4)+(g.F?0:T.F*9)+(g.C?0:T.C*4))}
+let st={store:'seven',P:40,F:10,C:80,maxN:3,mode:'pfc',budget:0,salt:0,over:'t5',noDup:false,ex:[],pin:{},area:'',mainCat:'carb',ignoreMacros:{P:false,F:false,C:false}};
 let firstVisit=false;try{firstVisit=!localStorage.getItem('pfcm2')&&!localStorage.getItem('pfcTut1')}catch(e){}
 try{Object.assign(st,JSON.parse(localStorage.getItem('pfcm2')||'{}'))}catch(e){}
+st.ignoreMacros=normalizeIgnoreMacros(st.ignoreMacros); // 古い保存データには無いので、すべて「指定あり」にそろえる
 let fromShare=false;
 /* シェアされたリンク（?s=seven&p=40&f=10&c=80&n=3&m=商品名）を開いたら、その条件にそろえる */
 try{const q=new URLSearchParams(location.search);
@@ -301,8 +338,11 @@ try{const q=new URLSearchParams(location.search);
     for(const[k,K]of[['p','P'],['f','F'],['c','C']]){const v=+q.get(k);if(q.has(k)&&isFinite(v)&&v>=0&&v<=500)st[K]=Math.round(v*10)/10}
     const n=+q.get('n');if([1,2,3,4].includes(n))st.maxN=n;
     const m=(q.get('m')||'').slice(0,120);st.pin={...(st.pin||{}),[st.store]:m?[m]:[]};
+    st.ignoreMacros=decodeOptionalMacros(q.get('ig')); // ig が無い旧リンクは、すべて指定ありに戻す
     history.replaceState(null,'',location.pathname)}
 }catch(e){}
+if(!hasActiveMacros()&&fromShare)resetIgnoredMacros(); // ig=PFC のような壊れたリンクは無視
+normalizeOptionalSearchMode();
 const save=()=>{try{localStorage.setItem('pfcm2',JSON.stringify(st))}catch(e){}};
 const toast=t=>{const el=$('toast');el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),1600)};
 /* 使われ方の記録（Google アナリティクスのイベント）。個人を特定する情報は送らない */
@@ -314,12 +354,12 @@ const favKey=(store,its)=>store+'|'+its.map(x=>x.name+'×'+x.n).sort().join('|')
 
 /* ---------- 入力UI ---------- */
 $('stores').innerHTML=STORES.map(s=>`<button type="button" data-s="${s.id}"><i style="background:${s.color}"></i>${s.name}</button>`).join('');
-$('sliders').innerHTML=MACROS.map(m=>`<div class="sl" style="--k:${m.col}">
- <span class="tag"><em>${m.k}</em><small>${m.name}</small></span>
+$('sliders').innerHTML=MACROS.map(m=>`<div class="sl" style="--k:${m.col}" data-macro-row="${m.k}">
+ <span class="tag"><span class="tl"><em>${m.k}</em><small>${m.name}</small></span><label class="macro-ignore-control"><input type="checkbox" data-ignore-macro="${m.k}" aria-label="${m.name}を指定なしにする"><span>指定なし</span></label></span>
  <button class="pm" type="button" data-pm="${m.k}" data-d="-1" aria-label="${m.name}を1g減らす">−</button>
  <input type="range" min="0" max="${m.max}" step="1" id="r${m.k}" aria-label="${m.name}スライダー">
  <button class="pm" type="button" data-pm="${m.k}" data-d="1" aria-label="${m.name}を1g増やす">＋</button>
- <span class="num"><input type="number" inputmode="decimal" min="0" max="${m.max*2}" id="n${m.k}" aria-label="${m.name}（g）"></span></div>`).join('');
+ <span class="num macro-value-shell"><input type="number" inputmode="decimal" min="0" max="${m.max*2}" id="n${m.k}" data-macro-value aria-label="${m.name}（g）"></span></div>`).join('');
 $('presets').innerHTML=PRESETS.map((p,i)=>`<button class="chip" type="button" data-p="${i}">${p[0]}</button>`).join('');
 $('maxN').innerHTML=[1,2,3,4].map(n=>`<button type="button" data-n="${n}">${n}品</button>`).join('');
 $('over').innerHTML=OVERS.map(([k,v])=>`<button type="button" data-o="${k}">${v}</button>`).join('');
@@ -330,14 +370,29 @@ function syncInputs(){
   for(const m of MACROS){const v=st[m.k];$('n'+m.k).value=v;const r=$('r'+m.k);r.value=Math.min(v,m.max);r.style.setProperty('--v',Math.min(100,v/m.max*100)+'%')}
   for(const b of $('stores').children)b.setAttribute('aria-pressed',b.dataset.s===st.store);
   for(const b of $('maxN').children)b.setAttribute('aria-pressed',+b.dataset.n===st.maxN);
-  for(const b of $('mode').children)b.setAttribute('aria-pressed',b.dataset.m===st.mode);
+  for(const b of $('mode').children){b.setAttribute('aria-pressed',b.dataset.m===st.mode);if(b.dataset.m==='kcal'){b.disabled=hasIgnoredMacros();b.style.opacity=b.disabled?'.4':''}}
+  $('modeNote').hidden=!hasIgnoredMacros();
+  syncOptionalMacroControls();
   for(const b of $('over').children)b.setAttribute('aria-pressed',b.dataset.o===st.over);
   for(const b of $('cats').children)b.setAttribute('aria-pressed',st.ex.includes(b.dataset.c));
   $('budget').value=String(st.budget);$('noDup').checked=st.noDup;
   document.documentElement.style.setProperty('--acc',STORES.find(s=>s.id===st.store).color);
   drawDonut();
 }
+/* 指定なしの行は、ボタン・スライダー・数値欄を無効にして「―」を表示（数値そのものは st に残す） */
+function syncOptionalMacroControls(){
+  for(const k of OPTIONAL_MACRO_KEYS){const ig=isMacroIgnored(k),row=document.querySelector(`[data-macro-row="${k}"]`);if(!row)continue;
+    row.classList.toggle('is-macro-ignored',ig);
+    const cb=row.querySelector('[data-ignore-macro]');if(cb)cb.checked=ig;
+    for(const el of row.querySelectorAll('.pm,input[type=range],[data-macro-value]'))el.disabled=ig;
+    const sh=row.querySelector('.macro-value-shell');if(sh)sh.classList.toggle('is-ignored',ig)}
+}
 function drawDonut(){
+  if(hasIgnoredMacros()){ // 一部が指定なしだと食事全体のカロリー・比率は決まらないので出さない
+    $('tk').textContent='―';
+    $('donut').innerHTML=`<circle cx="21" cy="21" r="15.9" fill="none" style="stroke:var(--soft)" stroke-width="2.2"/>`;
+    $('legend').innerHTML=MACROS.map(m=>isMacroIgnored(m.k)?`<span class="ig">${m.k} 指定なし</span>`:`<span><i style="background:${m.col}"></i>${m.k} ${f1(st[m.k])}g</span>`).join('');
+    return}
   const e=[st.P*4,st.F*9,st.C*4],t=e.reduce((a,b)=>a+b,0);$('tk').textContent=Math.round(t);
   const C=2*Math.PI*15.9;let off=0;
   $('donut').innerHTML=`<circle cx="21" cy="21" r="15.9" fill="none" style="stroke:var(--soft)" stroke-width="2.2"/>`+(t?MACROS.map((m,i)=>{const len=e[i]/t*C;const s=`<circle cx="21" cy="21" r="15.9" fill="none" style="stroke:${m.raw}" stroke-width="2.2" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}"/>`;off+=len;return s}).join(''):'');
@@ -346,24 +401,28 @@ function drawDonut(){
 let tm;const later=()=>{clearTimeout(tm);tm=setTimeout(run,140)};
 /* P・F・Cを変えたら、手を止めて1.5秒後に1回だけ記録（スライダーを動かすたびには送らない） */
 let pfcT;const trackPfc=method=>{clearTimeout(pfcT);pfcT=setTimeout(()=>track('adjust_pfc',{method,p:st.P,f:st.F,c:st.C,kcal:kc(st.P,st.F,st.C)}),1500)};
-function setMacro(k,v){st[k]=Math.max(0,Math.round((+v||0)*10)/10);syncInputs();later()}
+function setMacro(k,v){if(isMacroIgnored(k))return;st[k]=Math.max(0,Math.round((+v||0)*10)/10);syncInputs();later()}
 for(const m of MACROS){
   $('r'+m.k).addEventListener('input',e=>{setMacro(m.k,e.target.value);trackPfc('slider')});
-  $('n'+m.k).addEventListener('input',e=>{st[m.k]=Math.max(0,+e.target.value||0);const r=$('r'+m.k);r.value=Math.min(st[m.k],m.max);r.style.setProperty('--v',Math.min(100,st[m.k]/m.max*100)+'%');drawDonut();later();trackPfc('input')});
+  $('n'+m.k).addEventListener('input',e=>{if(isMacroIgnored(m.k))return;st[m.k]=Math.max(0,+e.target.value||0);const r=$('r'+m.k);r.value=Math.min(st[m.k],m.max);r.style.setProperty('--v',Math.min(100,st[m.k]/m.max*100)+'%');drawDonut();later();trackPfc('input')});
 }
+$('sliders').addEventListener('change',e=>{const t=e.target;if(!(t instanceof HTMLInputElement))return;const k=t.dataset.ignoreMacro;if(!OPTIONAL_MACRO_KEYS.includes(k))return;
+  if(!setMacroIgnored(k,t.checked))return;
+  try{track('macro_ignore_toggle',{macro:k,ignored:t.checked?1:0,active_count:getActiveMacroKeys().length})}catch(err){}
+  normalizeOptionalSearchMode();syncInputs();run()});
 let hold;const stopHold=()=>clearInterval(hold);
-$('sliders').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-pm]');if(!b)return;e.preventDefault();const k=b.dataset.pm,d=+b.dataset.d;setMacro(k,st[k]+d);trackPfc('button');let n=0;clearInterval(hold);hold=setInterval(()=>{n++;if(n>3)setMacro(k,st[k]+d*(n>15?5:1))},110)});
+$('sliders').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-pm]');if(!b||isMacroIgnored(b.dataset.pm))return;e.preventDefault();const k=b.dataset.pm,d=+b.dataset.d;setMacro(k,st[k]+d);trackPfc('button');let n=0;clearInterval(hold);hold=setInterval(()=>{n++;if(n>3)setMacro(k,st[k]+d*(n>15?5:1))},110)});
 ['pointerup','pointerleave','pointercancel'].forEach(ev=>$('sliders').addEventListener(ev,stopHold));
 $('sliders').addEventListener('keydown',e=>{const b=e.target.closest('[data-pm]');if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();setMacro(b.dataset.pm,st[b.dataset.pm]+(+b.dataset.d))}});
 $('stores').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){st.store=b.dataset.s;syncInputs();run();track('select_store',{store:st.store})}});
-$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const p=PRESETS[+b.dataset.p];[st.P,st.F,st.C]=p.slice(1);track('select_preset',{preset:p[0]});syncInputs();run()});
+$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const p=PRESETS[+b.dataset.p];resetIgnoredMacros();[st.P,st.F,st.C]=p.slice(1);track('select_preset',{preset:p[0]});syncInputs();run()});
 $('maxN').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b){st.maxN=+b.dataset.n;syncInputs();run();track('select_count',{count:st.maxN})}});
-$('mode').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b){st.mode=b.dataset.m;syncInputs();run();track('select_mode',{mode:st.mode})}});
+$('mode').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b&&!b.disabled){st.mode=b.dataset.m;syncInputs();run();track('select_mode',{mode:st.mode})}});
 $('cats').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;const c=b.dataset.c;st.ex=st.ex.includes(c)?st.ex.filter(x=>x!==c):[...st.ex,c];syncInputs();run()});
 $('budget').addEventListener('change',e=>{st.budget=+e.target.value;run()});
 $('over').addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(b){st.over=b.dataset.o;syncInputs();run();track('select_over',{over:st.over})}});
 $('noDup').addEventListener('change',e=>{st.noDup=e.target.checked;run()});
-$('calcRem').addEventListener('click',()=>{track('calc_remaining');for(const m of MACROS)st[m.k]=Math.max(0,Math.round((+$('g'+m.k).value||0)-(+$('e'+m.k).value||0)));syncInputs();run();$('best').scrollIntoView({behavior:'smooth',block:'start'})});
+$('calcRem').addEventListener('click',()=>{track('calc_remaining');resetIgnoredMacros();for(const m of MACROS)st[m.k]=Math.max(0,Math.round((+$('g'+m.k).value||0)-(+$('e'+m.k).value||0)));syncInputs();run();$('best').scrollIntoView({behavior:'smooth',block:'start'})});
 $('q').addEventListener('input',renderList);
 
 /* ---------- 検索 ---------- */
@@ -393,7 +452,9 @@ function inArea(x){if(!st.area)return true;const words=AREAS.find(a=>a[0]===st.a
   if(!r){const n=NK(x.name),tags=[...n.matchAll(/【([^】]+)】|(\S{2,6})限定/g)].map(m=>m[1]||m[2]).join(' ');if(ALLWORDS.some(w=>tags.includes(w)))r=tags}
   if(!r||r.includes('全国'))return true;
   return words.some(w=>r.includes(w))}
-function items(){return(DATA?.stores?.[st.store]||[]).filter(x=>x&&isFinite(x.p)&&isFinite(x.f)&&isFinite(x.c)&&!isBulk(x)&&inArea(x)).map(x=>({...x,kcal:+x.kcal||kc(x.p,x.f,x.c),salt:x.salt==null?null:+x.salt,price:x.price==null?null:+x.price}))}
+// P・F・Cが数値でない（不明な）商品は 0g とみなさず、候補から外す
+const numOk=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0;
+function items(){return(DATA?.stores?.[st.store]||[]).filter(x=>x&&numOk(x.p)&&numOk(x.f)&&numOk(x.c)&&!isBulk(x)&&inArea(x)).map(x=>({...x,kcal:+x.kcal||kc(x.p,x.f,x.c),salt:x.salt==null?null:+x.salt,price:x.price==null?null:+x.price}))}
 const safeUrl=u=>typeof u==='string'&&/^https:\/\//.test(u)?u:null;
 
 /* メイン食材（チェーンごとに名前で保存。1品だけ） */
@@ -402,7 +463,13 @@ function pinned(){const L=items();return pinNames().map(n=>L.find(x=>x.name===n)
 function setPins(arr){st.pin={...(st.pin||{}),[st.store]:arr};run()}
 function addPin(name){const x=items().find(y=>y.name===name);if(x)st.mainCat=x.cat;setPins([name]);toast('「'+name+'」をメインにしました')}
 function base(){const b={p:0,f:0,c:0,k:0,yen:0,salt:0,items:pinned()};for(const x of b.items){b.p+=x.p;b.f+=x.f;b.c+=x.c;b.k+=x.kcal;b.yen+=x.price||0;b.salt+=x.salt||0}return b}
-function pfcErr(p,f,c,T){let s=0;for(const[d,w]of[[p-T.P,4],[f-T.F,9],[c-T.C,4]]){s+=(d*w)**2}return Math.sqrt(s)}
+// 指定なしの栄養成分は誤差に入れない（全部指定のときは従来と同じ計算）
+function pfcErr(p,f,c,T){const g=st.ignoreMacros||{};let s=0;if(!g.P)s+=((p-T.P)*4)**2;if(!g.F)s+=((f-T.F)*9)**2;if(!g.C)s+=((c-T.C)*4)**2;return Math.sqrt(s)}
+// 一致度。全部指定のときは従来の式、指定なしがあるときは指定した栄養成分のカロリー換算だけで割る
+function matchFor(p,f,c,T){if(!hasActiveMacros())return null;
+  if(!hasIgnoredMacros()){const tk=kc(T.P,T.F,T.C);return tk?Math.max(0,Math.round(100-pfcErr(p,f,c,T)/tk*100)):null}
+  const tA=activeKcal(T),e=pfcErr(p,f,c,T);if(!tA)return e<1e-8?100:0;
+  return Math.max(0,Math.min(100,Math.round(100-e/tA*100)))}
 function cost(p,f,c,k,yen,n,T,tk){
   let e=pfcErr(p,f,c,T);
   if(st.mode==='kcal')e=Math.abs(k-tk)*3+e*0.35;
@@ -412,27 +479,34 @@ function cost(p,f,c,k,yen,n,T,tk){
 function search(){
   const T={P:st.P,F:st.F,C:st.C},tk=kc(T.P,T.F,T.C),B=base();
   const R={P:Math.max(0,T.P-B.p),F:Math.max(0,T.F-B.f),C:Math.max(0,T.C-B.c)},rk=kc(R.P,R.F,R.C);
-  if(!tk)return{T,tk,B,R,rk,res:[]};
+  const ign=hasIgnoredMacros(),IG=normalizeIgnoreMacros(st.ignoreMacros);
+  if(!hasActiveMacros())return{T,tk,B,R,rk,res:[],none:true};
+  if(!ign&&!tk)return{T,tk,B,R,rk,res:[]};
   const pinIds=new Set(B.items.map(x=>x.id));
   let L=items().filter(x=>!st.ex.includes(x.cat)&&!pinIds.has(x.id));
-  L=L.filter(x=>x.kcal<=rk*1.3+60&&(!st.budget||x.price==null||B.yen+x.price<=st.budget));
+  // カロリーでの事前の絞り込みは、目標カロリーが決まる（全部指定の）ときだけ
+  L=L.filter(x=>(ign||x.kcal<=rk*1.3+60)&&(!st.budget||x.price==null||B.yen+x.price<=st.budget));
   // 超過の上限（合計がこれをこえる組み合わせは出さない）。誤差OKのときは最低0.5gの余裕
-  const tol=overTol(),cap3=v=>v*(1+tol)+(tol?.5:.05),MX={P:cap3(T.P),F:cap3(T.F),C:cap3(T.C)};
+  // 指定なしの栄養成分には上限をかけない
+  const tol=overTol(),cap3=v=>v*(1+tol)+(tol?.5:.05),MX={P:IG.P?Infinity:cap3(T.P),F:IG.F?Infinity:cap3(T.F),C:IG.C?Infinity:cap3(T.C)};
   L=L.filter(x=>B.p+x.p<=MX.P&&B.f+x.f<=MX.F&&B.c+x.c<=MX.C);
   // 商品が多いときは、残りのPFCに見込みのある候補に絞ってから組み合わせを探す
   // 品数はメインを含めた合計。メインがあるときは残りの品数ぶん探す
   const depth=Math.max(1,st.maxN-B.items.length);
   const cap=depth>=4?45:depth===3?75:200;
-  if(L.length>cap){
+  // 指定なしで1品だけ探すときは、絞り込まずに全部を比べる（1品なら軽い）
+  if(L.length>cap&&!(ign&&depth===1)){
     const pick=new Set(),take=(arr,n)=>{for(const x of arr.slice(0,n))pick.add(x)};
     const by=fn=>[...L].sort((a,b)=>fn(a)-fn(b));
-    take(by(x=>cost(x.p,x.f,x.c,x.kcal,x.price||0,1,R,rk)),Math.round(cap*.4));
-    take(by(x=>-(x.p*4)/(x.kcal||1)),Math.round(cap*.25));
-    take(by(x=>-(x.c*4)/(x.kcal||1)+Math.abs(x.c-R.C/2)/50),Math.round(cap*.2));
+    // 指定なしの栄養成分を使う選び方は飛ばし、その分を「目標に近い順」に回す
+    const shP=IG.P?0:.25,shC=IG.C?0:.2;
+    take(by(x=>cost(x.p,x.f,x.c,x.kcal,x.price||0,1,R,rk)),Math.round(cap*(.4+.25-shP+.2-shC)));
+    if(shP)take(by(x=>-(x.p*4)/(x.kcal||1)),Math.round(cap*shP));
+    if(shC)take(by(x=>-(x.c*4)/(x.kcal||1)+Math.abs(x.c-R.C/2)/50),Math.round(cap*shC));
     take(by(x=>x.kcal),Math.round(cap*.15));
     L=[...pick].slice(0,cap);
   }
-  const lim=tk*1.5+80,maxCopies=st.noDup?1:2,K=80,top=[],pk=[];
+  const lim=ign?Infinity:tk*1.5+80,maxCopies=st.noDup?1:2,K=80,top=[],pk=[];
   function rec(start,p,f,c,k,yen,salt){
     if(pk.length){const sc=cost(p,f,c,k,yen,pk.length,T,tk);
       if(top.length<K||sc<top[top.length-1].sc){top.push({sc,ids:pk.slice(),p,f,c,k,yen,salt});top.sort((a,b)=>a.sc-b.sc);if(top.length>K)top.pop()}}
@@ -458,12 +532,14 @@ function search(){
   for(const r of top){if(pick.length>=SHOW)break;if(!pick.includes(r)&&!seenSet.has(sig(r).set))add(r)}
   for(const r of top){if(pick.length>=SHOW)break;if(!pick.includes(r))add(r)}
   pick.sort((a,b)=>a.sc-b.sc);
-  return{T,tk,B,R,rk,res:pick.map(r=>{const its=[...pinItems,...group(r.ids.map(i=>L[i]))];return{...r,items:its,unknownPrice:its.some(x=>x.price==null),unknownSalt:its.some(x=>x.salt==null),match:Math.max(0,Math.round(100-pfcErr(r.p,r.f,r.c,T)/tk*100))}})};
+  return{T,tk,B,R,rk,res:pick.map(r=>{const its=[...pinItems,...group(r.ids.map(i=>L[i]))];return{...r,items:its,unknownPrice:its.some(x=>x.price==null),unknownSalt:its.some(x=>x.salt==null),match:matchFor(r.p,r.f,r.c,T)}})};
 }
 function group(arr){const m=new Map();for(const x of arr){const g=m.get(x.id);g?g.n++:m.set(x.id,{...x,n:1})}return[...m.values()]}
 
 /* ---------- 表示 ---------- */
-function meter(m,val,tgt){const max=Math.max(tgt*1.4,val,1),d=val-tgt;
+function meter(m,val,tgt){
+  if(isMacroIgnored(m.k))return `<div class="m"><b style="color:${m.col}">${m.k}</b><div class="bar none"></div><span class="n">${f1(val)}g<span class="d">指定なし</span></span></div>`;
+  const max=Math.max(tgt*1.4,val,1),d=val-tgt;
   return `<div class="m"><b style="color:${m.col}">${m.k}</b><div class="bar"><i style="width:${Math.min(100,val/max*100)}%;background:${m.col}"></i><u style="left:${tgt/max*100}%"></u></div><span class="n">${f1(val)}/${f1(tgt)}g<span class="d ${d>0.5?'over':''}">${d>=0?'+':''}${f1(d)}</span></span></div>`}
 function itemRow(x){const u=safeUrl(x.url);
   return `<li class="${x.pin?'pinned':''}"><span class="nm">${x.pin?'<span class="mini on">メイン</span>':''}${esc(x.name)}${x.n>1?`<span class="x">×${x.n}</span>`:''}${x.p*4/(x.kcal||1)>=.35&&x.p>=10?'<span class="mini">高たんぱく</span>':''}</span>
@@ -479,7 +555,8 @@ function card(r,T,tk,rank){
   <div class="badge"><b>${r.match}</b><span>% 一致</span></div></div>
   <ul class="items${rank>1?' small':''}">${r.items.map(itemRow).join('')}</ul>
   <div class="meters">${meter(MACROS[0],r.p,T.P)}${meter(MACROS[1],r.f,T.F)}${meter(MACROS[2],r.c,T.C)}</div>
-  <div class="sum"><div><small>カロリー</small><b>${Math.round(r.k)}</b><small>目標 ${tk}kcal</small></div>
+  ${hasIgnoredMacros()?`<p class="ignote">一致度は、指定した栄養成分（${getActiveMacroKeys().join('・')}）のみで算出</p>`:''}
+  <div class="sum"><div><small>カロリー</small><b>${Math.round(r.k)}</b><small>${hasIgnoredMacros()?'目標 指定なし':`目標 ${tk}kcal`}</small></div>
   <div><small>合計</small><b>${r.yen}円</b><small>${r.unknownPrice?'一部不明':'税込'}</small></div></div>
   <div class="acts">${rank===1?`<button class="btn" type="button" id="copy">買い物メモをコピー</button>`:''}${favBtn(r,rank)}<button class="lk" type="button" data-share="${rank-1}" style="min-height:42px;padding:0 14px">シェア</button></div></article>`;
 }
@@ -491,8 +568,9 @@ function renderPins(B,R,rk){
   $('mainCat').innerHTML=`<option value="all">すべてのジャンル（${L.length}品）</option>`+Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v}（${L.filter(x=>x.cat===k).length}品）</option>`).join('');
   $('mainCat').value=st.mainCat;
   renderMainItems(L,main);
-  const over=[['P',B.p-st.P],['F',B.f-st.F],['C',B.c-st.C]].filter(([,v])=>v>0.05).map(([k,v])=>`${k}は${f1(v)}gオーバー`);
-  $('remain').innerHTML=main?`メインを引いた残り <b style="color:var(--p)">P ${f1(R.P)}</b> <b style="color:var(--f)">F ${f1(R.F)}</b> <b style="color:var(--c)">C ${f1(R.C)}</b> <span>（約${rk}kcal）で2品目以降を選びます</span>${over.length?`<br><span class="d over" style="color:var(--p)">メインだけで${over.join('、')}しています</span>`:''}`:'メインを選ぶと、残りのPFCで2品目以降を探します。「なし」なら全部おまかせ。';
+  const over=[['P',B.p-st.P],['F',B.f-st.F],['C',B.c-st.C]].filter(([k,v])=>v>0.05&&!isMacroIgnored(k)).map(([k,v])=>`${k}は${f1(v)}gオーバー`);
+  const rem=(k,col)=>isMacroIgnored(k)?`<b style="color:var(--sub)">${k} 指定なし</b>`:`<b style="color:var(${col})">${k} ${f1(R[k])}</b>`;
+  $('remain').innerHTML=main?`メインを引いた残り ${rem('P','--p')} ${rem('F','--f')} ${rem('C','--c')} <span>${hasIgnoredMacros()?'':`（約${rk}kcal）`}で2品目以降を選びます</span>${over.length?`<br><span class="d over" style="color:var(--p)">メインだけで${over.join('、')}しています</span>`:''}`:'メインを選ぶと、残りのPFCで2品目以降を探します。「なし」なら全部おまかせ。';
 }
 /* 商品名のしぼりこみ：ひらがな・カタカナ・全角半角の違いは無視。スペース区切りは「かつ」 */
 const fold=t=>NK(t).toLowerCase().replace(/[\u3041-\u3096]/g,ch=>String.fromCharCode(ch.charCodeAt(0)+0x60)).replace(/\s+/g,'');
@@ -512,11 +590,13 @@ $('mainCat').addEventListener('change',e=>{st.mainCat=e.target.value;const m=pin
 $('mainItem').addEventListener('change',e=>{setPins(e.target.value?[e.target.value]:[]);track('select_main',{store:st.store,item_name:e.target.value||'(なし)',category:st.mainCat})});
 let last=null;
 function run(){
-  save();if(!DATA)return;
-  const{T,tk,B,R,rk,res}=search();last=res[0]||null;lastRes=res;
+  normalizeOptionalSearchMode();save();syncOptionalMacroControls();if(!DATA)return;
+  const{T,tk,B,R,rk,res,none}=search();last=res[0]||null;lastRes=res;
   renderPins(B,R,rk);
-  if(!tk){$('best').innerHTML='<div class="card empty">スライダーで、あと摂りたい量を設定してください</div>';$('alts').innerHTML='';}
-  else if(B.items.length&&rk<40){$('best').innerHTML=`<div class="card empty">メインだけで、目標にほぼ届いています（残り約${rk}kcal）。</div>`;$('alts').innerHTML='';}
+  const ign=hasIgnoredMacros(),rA=ign?activeKcal(R):rk;
+  if(none){$('best').innerHTML='<div class="card empty">P・F・Cのうち、1つ以上を指定してください。</div>';$('alts').innerHTML='';}
+  else if(!tk&&!ign){$('best').innerHTML='<div class="card empty">スライダーで、あと摂りたい量を設定してください</div>';$('alts').innerHTML='';}
+  else if(B.items.length&&rA<40){$('best').innerHTML=`<div class="card empty">メインだけで、目標にほぼ届いています（残り約${rA}kcal${ign?'分、指定した栄養成分のみ':''}）。</div>`;$('alts').innerHTML='';}
   else if(!res.length){noResult();$('best').innerHTML='<div class="card empty">条件に合う組み合わせが見つかりませんでした。<br>「超過」の幅を広げるか、予算・ジャンルの条件をゆるめてみてください。</div>';$('alts').innerHTML='';}
   else{$('best').innerHTML=card(res[0],T,tk,1);$('alts').innerHTML=res.slice(1).map((r,i)=>card(r,T,tk,i+2)).join('')}
   renderList();updatePeek();renderFavs();
@@ -526,22 +606,23 @@ function renderFavs(){
   const s=STORES.find(x=>x.id===st.store).name,mine=FAV.map((f,i)=>({...f,i})).filter(f=>f.store===st.store);
   $('favTitle').textContent=`★ お気に入り（${s} ${mine.length}件）`;
   if(!mine.length){$('favs').innerHTML='<p class="remain" style="margin:0 0 8px">組み合わせの「☆ お気に入りに保存」を押すと、ここに残ります。</p>';return}
-  const all=DATA?.stores?.[st.store]||[],T={P:st.P,F:st.F,C:st.C},tk=kc(T.P,T.F,T.C);
+  const all=DATA?.stores?.[st.store]||[],T={P:st.P,F:st.F,C:st.C};
   $('favs').innerHTML=mine.map(f=>{
     let p=0,fa=0,c=0,k=0,yen=0,miss=0,unk=false;
     for(const it of f.items){const x=all.find(y=>y.name===it.name);if(!x){miss++;continue}
       p+=x.p*it.n;fa+=x.f*it.n;c+=x.c*it.n;k+=(+x.kcal||kc(x.p,x.f,x.c))*it.n;if(x.price==null)unk=true;else yen+=x.price*it.n}
-    const m=tk?Math.max(0,Math.round(100-pfcErr(p,fa,c,T)/tk*100)):0;
+    const m=matchFor(p,fa,c,T);
     return `<div class="fav"><b>${f.items.map(x=>esc(x.name)+(x.n>1?' ×'+x.n:'')).join(' ＋ ')}</b>
-     <span class="v"><span>P ${f1(p)}</span><span>F ${f1(fa)}</span><span>C ${f1(c)}</span><span>${Math.round(k)}kcal</span><span>${yen}円${unk?'（一部不明）':''}</span>${tk?`<span>今の目標と${m}%一致</span>`:''}${miss?`<span class="gone">${miss}品が今のデータに見つかりません（販売終了の可能性）</span>`:''}</span>
+     <span class="v"><span>P ${f1(p)}</span><span>F ${f1(fa)}</span><span>C ${f1(c)}</span><span>${Math.round(k)}kcal</span><span>${yen}円${unk?'（一部不明）':''}</span>${m!==null?`<span>今の目標と${m}%一致</span>`:''}${miss?`<span class="gone">${miss}品が今のデータに見つかりません（販売終了の可能性）</span>`:''}</span>
      <span class="ia"><button class="lk" type="button" data-favcopy="${f.i}">メモをコピー</button><button class="lk" type="button" data-favdel="${f.i}">削除</button></span></div>`}).join('');
 }
 /* シェア：同じ条件で開けるリンクつき。iPhone などは共有メニュー、使えないときはコピー */
 function shareUrl(){const q=new URLSearchParams({s:st.store,p:st.P,f:st.F,c:st.C,n:st.maxN});const m=pinNames()[0];if(m)q.set('m',m);
+  const ig=encodeOptionalMacros();if(ig&&ig.length<3)q.set('ig',ig);
   return location.origin+location.pathname+'?'+q.toString()}
 async function shareCombo(r){if(!r)return;
   const s=STORES.find(x=>x.id===st.store).name;
-  const text=`${s}で P${f1(st.P)} F${f1(st.F)} C${f1(st.C)} に近い組み合わせ\n`+r.items.map(x=>`・${String(x.name).replace(/[\s　]+/g,' ')}${x.n>1?' ×'+x.n:''}`).join('\n')+`\n合計 P${f1(r.p)} F${f1(r.f)} C${f1(r.c)} / ${Math.round(r.k)}kcal / ${r.yen}円\n#コンビニPFCマッチ`;
+  const text=`${s}で ${OPTIONAL_MACRO_KEYS.map(k=>isMacroIgnored(k)?k+'指定なし':k+f1(st[k])).join(' ')} に近い組み合わせ\n`+r.items.map(x=>`・${String(x.name).replace(/[\s　]+/g,' ')}${x.n>1?' ×'+x.n:''}`).join('\n')+`\n合計 P${f1(r.p)} F${f1(r.f)} C${f1(r.c)} / ${Math.round(r.k)}kcal / ${r.yen}円\n#コンビニPFCマッチ`;
   const url=shareUrl();
   track('share',{store:st.store,method:navigator.share?'share_sheet':'copy'});
   if(navigator.share){try{await navigator.share({title:'コンビニPFCマッチ',text,url});return}catch(err){if(err&&err.name==='AbortError')return}}
@@ -609,7 +690,7 @@ syncInputs();
   $('tutOk').addEventListener('click',()=>close('ok'));
   $('tutTry').addEventListener('click',()=>{
     card.hidden=true;done();track('tut_try',{from_share:fromShare});
-    if(!fromShare){const p=PRESETS[1];[st.P,st.F,st.C]=p.slice(1);syncInputs();run()}
+    if(!fromShare){const p=PRESETS[1];resetIgnoredMacros();[st.P,st.F,st.C]=p.slice(1);syncInputs();run()}
     // 結果バーが出ている（スマホ幅）なら、そこを光らせる。出ていなければ結果までスクロール
     setTimeout(()=>{const bar=$('peek'),r=bar.getBoundingClientRect();
       if(bar.classList.contains('hide')||!r.width||getComputedStyle(bar).display==='none'){$('best').scrollIntoView({behavior:'smooth',block:'start'});return}
