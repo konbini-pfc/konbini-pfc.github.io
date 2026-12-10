@@ -27,5 +27,10 @@ self.addEventListener('fetch', e => {
   e.respondWith(fetch(req).then(res => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
     return res;
-  }).catch(() => caches.match(req, {ignoreSearch: true}).then(hit => hit || caches.match('index.html'))));
+  }).catch(() => caches.match(req, {ignoreSearch: true}).then(hit => {
+    if (hit) return hit;
+    // 特集ページ（/guide/）は、保存分が無ければ検索画面を代わりに出さない（相対パスが崩れるため）
+    if (url.pathname.startsWith('/guide/')) return Response.error();
+    return caches.match('index.html');
+  })));
 });

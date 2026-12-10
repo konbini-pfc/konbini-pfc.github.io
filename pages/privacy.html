@@ -9,7 +9,9 @@
 <!-- アクセス解析（Google アナリティクス）。本番のアドレスでだけ読み込む -->
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}
-if(location.hostname==='konbini-pfc.github.io'){
+let pfcOff=false;try{pfcOff=localStorage.getItem('pfcAnalyticsExcluded')==='1'}catch(e){}
+if(pfcOff)window['ga-disable-G-85JMSKT15F']=true;
+if(location.hostname==='konbini-pfc.github.io'&&!pfcOff){
   const s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=G-85JMSKT15F';document.head.appendChild(s);
   gtag('js',new Date());
   gtag('config','G-85JMSKT15F',{});
@@ -17,34 +19,34 @@ if(location.hostname==='konbini-pfc.github.io'){
 </script>
 </head>
 <body>
-<header><a href="../">コンビニPFCマッチ</a><nav><a href="about.html">このアプリについて</a></nav></header>
+<header><a href="../">コンビニPFCマッチ</a><nav><a href="about.html">このサイトについて</a></nav></header>
 <main>
 <h1>プライバシーポリシー</h1>
-<p>コンビニPFCマッチ（以下「本アプリ」）における、利用者の情報の取り扱いについて説明します。</p>
+<p>コンビニPFCマッチ（以下「本サイト」）における、利用者の情報の取り扱いについて説明します。</p>
 
 <h2>1. 入力した内容の保存</h2>
 <p>PFCの目標値、選んだお店・地域・メイン食材などの入力内容は、次回も同じ状態で使えるよう、お使いの端末のブラウザ内（ローカルストレージ）にだけ保存します。運営者のサーバーに送信・保存することはありません。ブラウザのサイトデータを消去すると削除されます。</p>
 
 <h2>2. 個人情報の取得</h2>
-<p>本アプリは、氏名・メールアドレスなどの個人情報の入力を求めません。お問い合わせの際にご自身で記載された情報は、お問い合わせへの対応のためにのみ利用します。</p>
+<p>本サイトは、氏名・メールアドレスなどの個人情報の入力を求めません。お問い合わせの際にご自身で記載された情報は、お問い合わせへの対応のためにのみ利用します。</p>
 
 <h2>3. 外部サービスの利用</h2>
 <ul>
-<li><b>GitHub Pages</b>：本アプリの配信に GitHub, Inc. のサービスを利用しています。アクセス時に、IPアドレスなどの技術的な情報が同社に記録されることがあります。</li>
+<li><b>GitHub Pages</b>：本サイトの配信に GitHub, Inc. のサービスを利用しています。アクセス時に、IPアドレスなどの技術的な情報が同社に記録されることがあります。</li>
 <li><b>Google アナリティクス</b>：アクセス解析に利用しています（詳しくは5.をご覧ください）。</li>
 <li><b>Google Fonts</b>：文字の表示に Google LLC のフォント配信サービスを利用しています。フォントの読み込み時に、IPアドレスなどの技術的な情報が同社に送信されます。</li>
 </ul>
 
 <h2>4. 広告について</h2>
-<p>本アプリでは、今後、第三者配信の広告サービス（Google AdSense など）を利用する場合があります。その場合、広告配信事業者は、利用者の興味に応じた広告を表示するために Cookie（クッキー）を使用することがあります。</p>
+<p>本サイトでは、今後、第三者配信の広告サービス（Google AdSense など）を利用する場合があります。その場合、広告配信事業者は、利用者の興味に応じた広告を表示するために Cookie（クッキー）を使用することがあります。</p>
 <ul>
-<li>Google を含む第三者配信事業者は Cookie を使用して、本アプリや他のウェブサイトへの過去のアクセス情報に基づいて広告を配信します。</li>
+<li>Google を含む第三者配信事業者は Cookie を使用して、本サイトや他のウェブサイトへの過去のアクセス情報に基づいて広告を配信します。</li>
 <li>利用者は、<a href="https://www.google.com/settings/ads" target="_blank" rel="noopener">Google の広告設定</a>でパーソナライズ広告を無効にできます。また、<a href="https://www.aboutads.info" target="_blank" rel="noopener">www.aboutads.info</a> で第三者配信事業者の Cookie を無効にできます。</li>
 <li>詳しくは <a href="https://policies.google.com/technologies/ads?hl=ja" target="_blank" rel="noopener">Google の広告に関するポリシー</a>をご覧ください。</li>
 </ul>
 
 <h2>5. アクセス解析について</h2>
-<p>本アプリでは、利用状況を把握してサービスを改善するために、Google LLC のアクセス解析ツール「Google アナリティクス」を使用しています。</p>
+<p>本サイトでは、利用状況を把握してサービスを改善するために、Google LLC のアクセス解析ツール「Google アナリティクス」を使用しています。</p>
 <ul>
 <li>Google アナリティクスは Cookie などを使用して、アクセス数・閲覧した端末の種類・おおよその地域・どの機能（お店の切り替え、シェア、お気に入りなど）が使われたかといった情報を収集します。氏名・メールアドレスなど、個人を特定する情報は収集しません。</li>
 <li>収集された情報は Google のプライバシーポリシーに基づいて管理されます。詳しくは <a href="https://policies.google.com/technologies/partner-sites?hl=ja" target="_blank" rel="noopener">Google のサービスを使用するサイトやアプリから収集した情報の Google による使用</a>をご覧ください。</li>

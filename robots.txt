@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://konbini-pfc.github.io/sitemap.xml

@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>コンビニPFCマッチ</title>
-<meta name="description" content="残りのたんぱく質・脂質・炭水化物（PFC）を入れると、セブン‐イレブン・ローソン・ファミリーマートの商品から目標に近い組み合わせを探す無料アプリ。">
-<meta property="og:title" content="コンビニPFCマッチ">
-<meta property="og:description" content="残りのPFCから、コンビニ3社の近い組み合わせを探す無料アプリ">
+<title>コンビニPFCマッチ｜コンビニ飯のPFC計算・組み合わせ検索</title>
+<meta name="description" content="セブン・ローソン・ファミマの商品から、目標のたんぱく質・脂質・炭水化物に近い食事の組み合わせを検索。コンビニ飯選びに便利な無料・登録不要のサイトです。">
+<link rel="canonical" href="https://konbini-pfc.github.io/">
+<meta property="og:title" content="コンビニPFCマッチ｜コンビニ飯のPFC検索">
+<meta property="og:description" content="あと摂りたいPFCからコンビニ飯の組み合わせを探せる無料サイト。セブン・ローソン・ファミマに対応。">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://konbini-pfc.github.io/">
 <meta property="og:image" content="https://konbini-pfc.github.io/icons/ogp.png">
@@ -16,8 +17,9 @@
 <meta property="og:site_name" content="コンビニPFCマッチ">
 <meta property="og:locale" content="ja_JP">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="コンビニPFCマッチ">
-<meta name="twitter:description" content="残りのPFCから、コンビニ3社の近い組み合わせを探す無料アプリ">
+<meta name="twitter:site" content="@konbini_PFC">
+<meta name="twitter:title" content="コンビニPFCマッチ｜コンビニ飯のPFC検索">
+<meta name="twitter:description" content="あと摂りたいPFCからコンビニ飯の組み合わせを探せる無料サイト。セブン・ローソン・ファミマに対応。">
 <meta name="twitter:image" content="https://konbini-pfc.github.io/icons/ogp.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
@@ -28,10 +30,27 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
-<!-- アクセス解析（Google アナリティクス）。本番のアドレスでだけ読み込む -->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebSite","name":"コンビニPFCマッチ","url":"https://konbini-pfc.github.io/","inLanguage":"ja","description":"コンビニ3社の商品から目標PFCに近い食事の組み合わせを探せる無料サイト。"}
+</script>
+<!-- アクセス解析（Google アナリティクス）。本番のアドレスでだけ読み込む。
+     ?analytics=off を開いた端末は計測しない（オーナーの確認用。?analytics=on で元に戻る） -->
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}
-if(location.hostname==='konbini-pfc.github.io'){
+function initializeAnalyticsPreference(){
+  let excluded=false;
+  try{
+    const url=new URL(location.href),preference=url.searchParams.get('analytics');
+    if(preference==='off'){localStorage.setItem('pfcAnalyticsExcluded','1');excluded=true}
+    else if(preference==='on'){localStorage.removeItem('pfcAnalyticsExcluded');excluded=false}
+    else excluded=localStorage.getItem('pfcAnalyticsExcluded')==='1';
+    if(preference==='off'||preference==='on'){url.searchParams.delete('analytics');history.replaceState(history.state,'',url.pathname+url.search+url.hash)}
+  }catch(error){console.warn('Analytics preference unavailable')}
+  return excluded;
+}
+window.pfcAnalyticsExcluded=initializeAnalyticsPreference();
+if(window.pfcAnalyticsExcluded)window['ga-disable-G-85JMSKT15F']=true;
+if(location.hostname==='konbini-pfc.github.io'&&!window.pfcAnalyticsExcluded){
   const s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=G-85JMSKT15F';document.head.appendChild(s);
   gtag('js',new Date());
   gtag('config','G-85JMSKT15F',{display_mode:(matchMedia('(display-mode: standalone)').matches||navigator.standalone)?'standalone':'browser'});
@@ -206,6 +225,12 @@ details[open]>summary::after{content:"－"}
 .fav .v .gone{color:var(--p)}
 .fav .ia{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .lk.on{background:var(--sel);color:var(--seli);border-color:var(--sel)}
+/* 特集一覧への導線（検索結果の下・フッターの上） */
+.seo-guide-section{grid-column:1/-1;margin:8px 0 0;padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.seo-guide-section h2{font-size:16px;font-weight:600;color:var(--ink);margin:0 0 10px}
+.seo-guide-intro{font-size:13px;line-height:1.6;color:var(--sub);margin:0 0 12px}
+.seo-guide-link{display:block;border:1px solid var(--line);border-radius:8px;padding:10px 12px;color:var(--ink);background:var(--bg);font-size:13px;font-weight:500;text-decoration:none}
+.seo-guide-link:focus-visible{outline:2px solid var(--c);outline-offset:3px}
 .foot{max-width:1240px;margin:0 auto;padding:18px max(4vw,14px) 28px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px}
 .foot a{color:var(--sub);text-underline-offset:3px}
 .foot small{flex-basis:100%;color:var(--sub);font-size:11px}
@@ -288,9 +313,14 @@ td .lk{min-height:28px;padding:0 10px}
 <input type="search" id="q" placeholder="商品名でさがす" aria-label="商品名でさがす">
 <div class="scroll"><table id="list"></table></div></details>
 </section>
+<section class="seo-guide-section" aria-labelledby="seo-guide-heading">
+<h2 id="seo-guide-heading">コンビニ飯の特集</h2>
+<p class="seo-guide-intro">栄養成分や価格から、コンビニ飯の選択肢を探してみませんか？</p>
+<a class="seo-guide-link" href="/guide/" data-seo-guide-link="index">コンビニ飯の特集一覧を見る →</a>
+</section>
 </main>
-<footer class="foot"><a href="pages/about.html">このアプリについて</a><a href="pages/privacy.html">プライバシーポリシー</a><a href="pages/about.html#contact">お問い合わせ</a>
-<small>各社とは関係のない非公式アプリです。栄養成分は各社公式サイトの情報をもとにしています。</small></footer>
+<footer class="foot"><a href="pages/about.html">このサイトについて</a><a href="pages/privacy.html">プライバシーポリシー</a><a href="pages/about.html#contact">お問い合わせ</a>
+<small>各社とは関係のない非公式サイトです。栄養成分は各社公式サイトの情報をもとにしています。</small></footer>
 <div class="toast" id="toast"></div>
 <button class="peek hide" id="peek" type="button" aria-label="いちばん近い組み合わせを見る"></button>
 <script>
@@ -349,7 +379,14 @@ normalizeOptionalSearchMode();
 const save=()=>{try{localStorage.setItem('pfcm2',JSON.stringify(st))}catch(e){}};
 const toast=t=>{const el=$('toast');el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),1600)};
 /* 使われ方の記録（Google アナリティクスのイベント）。個人を特定する情報は送らない */
-const track=(name,params)=>{try{gtag('event',name,params||{})}catch(e){}};
+const track=(name,params)=>{if(window.pfcAnalyticsExcluded)return;try{gtag('event',name,params||{})}catch(e){}
+  if(USER_ACTIONS.has(name)){userActed=true;setTimeout(checkSearchCompleted,400)}};
+/* search_completed：ユーザーが条件を操作したあと、結果の組み合わせが実際に画面に出たら1回だけ（開いた直後の自動検索だけでは送らない） */
+const USER_ACTIONS=new Set(['adjust_pfc','select_preset','calc_remaining','select_main','select_genre','macro_ignore_toggle','select_store','select_count','select_mode','select_over','select_area','search_main']);
+let userActed=false,searchCompleted=false;
+function checkSearchCompleted(){if(searchCompleted||!userActed||!bestVisible||!$('best').querySelector('.basket'))return;
+  searchCompleted=true;track('search_completed',{store:st.store,count:st.maxN})}
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-seo-guide-link]');if(a)track('guide_link_click',{link:a.dataset.seoGuideLink})});
 /* お気に入り：組み合わせを商品名で保存（データ更新で番号が変わっても使えるように）。端末内だけに保存 */
 let FAV=[];try{FAV=JSON.parse(localStorage.getItem('pfcfav1')||'[]');if(!Array.isArray(FAV))FAV=[]}catch(e){FAV=[]}
 const saveFav=()=>{try{localStorage.setItem('pfcfav1',JSON.stringify(FAV))}catch(e){}};
@@ -645,7 +682,8 @@ function updatePeek(){const el=$('peek'),r=last;
 /* 結果まで見たか：組み合わせのカードが画面に入ったら1回だけ記録 */
 let viewed=false,peekTapped=false;
 const peekObs=new IntersectionObserver(es=>{for(const e of es){bestVisible=e.isIntersecting;
-  if(bestVisible&&!viewed&&$('best').querySelector('.basket')){viewed=true;track('view_results',{via:peekTapped?'result_bar':'scroll',store:st.store})}}
+  if(bestVisible&&!viewed&&$('best').querySelector('.basket')){viewed=true;track('view_results',{via:peekTapped?'result_bar':'scroll',store:st.store})}
+  if(bestVisible)checkSearchCompleted()}
   updatePeek()},{threshold:.25});
 /* 条件に合う組み合わせが無かったとき（同じ条件では1回だけ） */
 const noResSeen=new Set();function noResult(){const k=[st.store,st.over,st.maxN,st.budget,st.ex.join('.'),st.mainCat].join('|');if(noResSeen.has(k))return;noResSeen.add(k);
