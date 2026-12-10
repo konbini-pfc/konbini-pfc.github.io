@@ -15,8 +15,11 @@ scraper/collect.py                 収集スクリプト（requests + BeautifulS
 scraper/parsers.py                 HTMLから栄養成分を取り出す純粋関数（テスト対象）
 scraper/tests/test_parsers.py      pytest。実サイトの構造を再現した小さなHTMLで検証
 scraper/make_sample.py             実データ取得前のサンプル生成（今は未使用）
-pages/about.html / privacy.html    このアプリについて（免責・お問い合わせ）とプライバシーポリシー。pages/base.css を共有。index.html の下部フッターからリンク
+pages/about.html / privacy.html    このサイトについて（免責・お問い合わせ）とプライバシーポリシー。pages/base.css を共有。index.html の下部フッターからリンク
 manifest.webmanifest / sw.js       PWA（ホーム画面に追加）。sw.js は同じサイトのファイルを「最新優先・電波が無いときだけ保存分」で返す（週次データ更新がすぐ反映される）
+seo/config.py / seo/generate.py    SEO特集ページ（guide/）と sitemap.xml の生成（下の「SEO特集ページ生成システム」）。テストは seo/tests
+guide/                             生成された特集ページ（直接編集しない）と guide/guide.css（手書き）
+robots.txt / sitemap.xml           robots.txt は手書き、sitemap.xml は seo.generate が生成
 icons/                             アプリアイコン（PFCの3色リング。PILで生成）。apple-touch-icon・favicon・maskable を含む
 .github/workflows/update-data.yml  毎週月曜3:17 JST＋手動実行。入力 only=famima/seven/lawson で1社だけ取り直し可
 ```
@@ -67,6 +70,24 @@ cat: `carb`（ごはん・パン・麺）/ `side`（おかず・サラダ）/ `s
 - **アクセス解析**: Google アナリティクス 4（測定ID `G-85JMSKT15F`、2026-12-01 導入）。index.html と pages/*.html の head。**本番のホスト名 konbini-pfc.github.io のときだけ**読み込む（ローカル確認では送らない）。`track(名前, 値)` でイベント送信: select_store / select_count / select_mode / select_over / select_area / select_main / favorite_add / favorite_remove / share / copy_memo / open_official / install_prompt / install_hint_close、2026-12-01 追加: adjust_pfc（P・F・Cを変えて1.5秒止まったら1回。method=slider/button/input と値）/ select_preset / calc_remaining / search_main（文字数とヒット数だけ。入力文字は送らない）/ view_results（結果カードが初めて画面に入った。via=scroll/result_bar）/ tap_result_bar / no_results（同じ条件では1回）/ open_section（折りたたみを開いた）。config に display_mode（standalone=ホーム画面から）。個人を特定する情報は送らない。プライバシーポリシー5章に記載
 - 広告枠: `<div class="ad-slot" data-ad-slot="...">`（非表示）
 - **広告の置き方（オーナー決定 2026-11-30、AdSense審査通過後に実装）**: A＋Bの両方。A＝AdSense公式の「アンカー広告」（画面下固定）を使い、結果バー（`.peek`）はその上にずらす。B＝「いちばん近い組み合わせ」と「候補2」の間（`data-ad-slot="after-best"`）。結果バーの中に広告を入れるのは不可（ボタン付近の誤クリック・自前の固定枠はAdSense規約違反のおそれ）
+
+## SEO特集ページ生成システム（2026-12-10 追加）
+- 目的: SNS以外の検索流入を増やす。利用者の悩みに答える特集だけを作り、大量生成はしない。一般向けの表現は「サイト」（無料・登録不要）。健康効果は断定しない
+- 生成: `python -m seo.generate`（変わったファイルだけ書き換え）／ `--check`（最新か確認）。文章・条件・CTA は `seo/config.py`、分類と HTML は `seo/generate.py`。**生成済み HTML（guide/*/index.html・guide/index.html・sitemap.xml）は直接編集しない**
+- ページ: /guide/（一覧）＋ low-fat-sweets / low-fat-ice / high-protein / protein-cost / seven-diet / lawson-diet / famima-diet / pfc-guide
+- 掲載条件（`normalize_product`）: 実データのみ／ほぼ全国（region が null・「全国」、またはその店の地域区分のうち欠けが1つ以下。セブン・ローソンは11区分、ファミマは独自の9区分）／1包装当たり（ローソンの100g当たり・1枚当たり等は除外）／P・F・C・kcal・価格がすべて数値（欠損を0gにしない。価格の無いファミマ栄養一覧の商品は載らない）／大容量品除外（アプリの isBulk を移植した `is_bulk`）／公式ドメイン（sej.co.jp・lawson.co.jp・family.co.jp）の https リンク。1店12品まで、同名は1つ
+- アイス判定: スイーツのうち、セブンの商品ID 45xxxx（7premium アイス）または名前（アイス・氷菓・ジェラート等、アイスコーヒー等は除く）。2026-12 時点でアイスはセブンのみ、脂質5g以下は2品 → low-fat-ice は3品未満なので **noindex・一覧とサイトマップから除外**（品数が増えれば自動で index になる）
+- 店舗別3ページには実データから作る「〇〇のデータから分かること」（件数・ジャンル内訳・P最多・100円当たりP最多）を入れ、店名違いの同じ文章にしない
+- CTA: アプリが既に対応しているURLパラメータだけを使う（低脂質スイーツ `?p=30&f=15&c=60&n=1&ig=PC&g=sweets`、高たんぱく `?p=30&f=15&c=60&n=1&ig=FC`、店舗別 `?s=店`）。超過・優先モードはURLで渡せないので、文章で「超過をこえないに」と案内。UTM は付けない
+- SEO: 各ページ固有の title/description・canonical・OGP・`twitter:site=@konbini_PFC`・WebPage の JSON-LD。トップは WebSite の JSON-LD。robots.txt は全許可＋Sitemap。noindex は HTML の meta robots で制御
+- トップページ下部（結果の下・フッターの上）に `.seo-guide-section`（`data-seo-guide-link="index"`、普通の `<a href="/guide/">`）
+- sw.js: 特集ページは最新優先のまま。オフラインで保存分が無いときだけ、/guide/ には index.html を返さない
+- 週次ワークフロー: 収集 → `pytest seo/tests` → `seo.generate` → `--check` → `git diff --check` → data/products.json・guide・sitemap.xml を1コミット。どれかが失敗すればコミットしない（collect.py の件数半減チェックも従来どおり）。only=1社でも、3社そろった products.json から生成する
+
+## GA4（特集・計測除外）
+- 特集ページ: guide_open（guide_slug）/ guide_cta_click / guide_product_click。トップ: guide_link_click
+- search_completed: 利用者が条件を操作（adjust_pfc・select_preset・select_main・select_genre・macro_ignore_toggle・select_store など）したあとで、結果の組み合わせが画面に出たら1回。開いた直後の自動検索だけでは送らない。view_results の意味は変えていない
+- **オーナーの計測除外**: `https://konbini-pfc.github.io/?analytics=off` を開くとその端末・ブラウザでは計測しない（localStorage `pfcAnalyticsExcluded=1`）。`?analytics=on` で解除。URL から消すのは analytics だけ。特集・運営情報ページも同じキーを見る。Safari とホーム画面版は別々に設定が必要
 
 ## 公開
 - 動作確認用に claude.ai のアーティファクトとして公開している（https://claude.ai/artifact/W2ZyfvduNtH3dJFQYoegU8 、index.html と data/products.json の2ファイル）。外部画像・外部通信は読み込めない環境

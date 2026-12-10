@@ -29,11 +29,20 @@ jobs:
         run: python scraper/collect.py --out data/products.json ${ONLY:+--only "$ONLY"}
         env:
           ONLY: ${{ inputs.only }}
+      # ここから下は、どれか1つでも失敗するとコミットせずに止まる（壊れたデータ・ページは公開しない）
+      - name: SEO特集ページのテスト
+        run: python -m pytest -q seo/tests
+      - name: SEO特集ページの生成
+        run: python -m seo.generate
+      - name: SEO特集ページの整合性確認
+        run: python -m seo.generate --check
+      - name: 差分の確認
+        run: git diff --check
       - name: 変更があればコミット
         run: |
-          if git diff --quiet data/products.json; then echo "変更なし"; exit 0; fi
+          git add data/products.json guide sitemap.xml
+          if git diff --cached --quiet; then echo "変更なし"; exit 0; fi
           git config user.name "data-bot"
           git config user.email "data-bot@users.noreply.github.com"
-          git add data/products.json
           git commit -m "商品データ更新 $(date +%Y-%m-%d)"
           git push

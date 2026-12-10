@@ -3,13 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>このアプリについて｜コンビニPFCマッチ</title>
+<title>このサイトについて｜コンビニPFCマッチ</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="base.css">
 <!-- アクセス解析（Google アナリティクス）。本番のアドレスでだけ読み込む -->
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}
-if(location.hostname==='konbini-pfc.github.io'){
+let pfcOff=false;try{pfcOff=localStorage.getItem('pfcAnalyticsExcluded')==='1'}catch(e){}
+if(pfcOff)window['ga-disable-G-85JMSKT15F']=true;
+if(location.hostname==='konbini-pfc.github.io'&&!pfcOff){
   const s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=G-85JMSKT15F';document.head.appendChild(s);
   gtag('js',new Date());
   gtag('config','G-85JMSKT15F',{});
@@ -19,22 +21,22 @@ if(location.hostname==='konbini-pfc.github.io'){
 <body>
 <header><a href="../">コンビニPFCマッチ</a><nav><a href="privacy.html">プライバシーポリシー</a></nav></header>
 <main>
-<h1>このアプリについて</h1>
-<p>コンビニPFCマッチは、その日あとに摂りたいたんぱく質（P）・脂質（F）・炭水化物（C）の量を入れると、セブン‐イレブン、ローソン、ファミリーマートの商品から目標に近い組み合わせを探す無料のWebアプリです。減量やボディメイク中の食事選びの手助けを目的とした、個人が運営する非公式のサービスです。</p>
+<h1>このサイトについて</h1>
+<p>コンビニPFCマッチは、その日あとに摂りたいたんぱく質（P）・脂質（F）・炭水化物（C）の量を入れると、セブン‐イレブン、ローソン、ファミリーマートの商品から目標に近い組み合わせを探す無料のWebサイトです。減量やボディメイク中の食事選びの手助けを目的とした、個人が運営する非公式のサービスです。</p>
 
 <h2>商品データについて</h2>
 <ul>
 <li>商品名・栄養成分・価格・販売地域は、各社の公式サイトに掲載されている情報をもとに、週に1回自動で更新しています。</li>
 <li>地域・時期・リニューアルなどにより、実際の商品と内容が異なる場合があります。購入時は必ず商品パッケージの表示をご確認ください。</li>
 <li>商品の詳しい情報は、各商品の「公式ページで見る」から各社の公式サイトでご確認ください。</li>
-<li>本アプリは各社とは関係がなく、各社の公認・提携を受けたものではありません。会社名・商品名などは各社の商標または登録商標です。</li>
+<li>本サイトは各社とは関係がなく、各社の公認・提携を受けたものではありません。会社名・商品名などは各社の商標または登録商標です。</li>
 </ul>
 
 <h2>免責事項</h2>
 <ul>
-<li>本アプリの提案は、入力された数値と掲載データから機械的に計算した目安です。内容の正確さ・完全さは保証しません。</li>
-<li>本アプリは医療・栄養指導を目的としたものではありません。持病のある方、食事制限が必要な方は、医師・管理栄養士などの専門家にご相談ください。</li>
-<li>本アプリの利用によって生じたいかなる損害についても、運営者は責任を負いかねます。</li>
+<li>本サイトの提案は、入力された数値と掲載データから機械的に計算した目安です。内容の正確さ・完全さは保証しません。</li>
+<li>本サイトは医療・栄養指導を目的としたものではありません。持病のある方、食事制限が必要な方は、医師・管理栄養士などの専門家にご相談ください。</li>
+<li>本サイトの利用によって生じたいかなる損害についても、運営者は責任を負いかねます。</li>
 <li>掲載内容は予告なく変更・終了することがあります。</li>
 </ul>
 
