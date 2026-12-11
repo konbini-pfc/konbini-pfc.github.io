@@ -276,47 +276,114 @@ def page_url(slug):
     return f"{BASE_URL}/guide/{slug}/"
 
 
-def product_card(product, kind, show_store=False):
-    extra = ""
-    if kind == "protein_cost":
-        extra = (f'<p class="protein-cost">100円当たりのたんぱく質 '
-                 f'<strong>{fmt(round(protein_cost(product), 1))}g</strong></p>')
-    cat = CAT_NAMES.get(product["cat"], "")
-    return f"""<article class="product-card">
-  <h3>{esc(product["name"])}</h3>
-  <p class="muted">{esc(cat)}</p>
-  <div class="macros">
-    <div class="macro macro-p"><span>P</span><strong>{fmt(product["p"])}g</strong></div>
-    <div class="macro macro-f"><span>F</span><strong>{fmt(product["f"])}g</strong></div>
-    <div class="macro macro-c"><span>C</span><strong>{fmt(product["c"])}g</strong></div>
-  </div>
-  <div class="product-meta"><span>{fmt(product["kcal"])}kcal</span><strong>{fmt(product["price"])}円（税込）</strong></div>
-  {extra}
-  <a class="official-link" href="{esc(product["url"])}" target="_blank" rel="noopener noreferrer">商品の公式情報を見る ↗</a>
-</article>"""
+STORE_SHORT = {"seven": "セブン", "lawson": "ローソン", "famima": "ファミマ"}
+
+# 「まず見てほしい」の選び方。(タグ, 並べ方, 一言の作り方) を上から順に、ページに載っている商品の中で決める
+PICK_RULES = {
+    "low_fat_sweets": ("f_min", "kcal_min", "price_min", "p_max"),
+    "low_fat_ice": ("f_min", "kcal_min", "price_min", "p_max"),
+    "high_protein": ("p_max", "f_min", "kcal_min", "cost_max"),
+    "protein_cost": ("cost_max", "p_max", "f_min", "price_min"),
+    "store_food": ("p_max", "f_min", "kcal_min", "cost_max"),
+}
+PICK_DEFS = {
+    "f_min": ("脂質がいちばん少ない", lambda x: (x["f"], x["price"]),
+              lambda x, n: f"脂質{fmt(x['f'])}gは、{n}品の中でいちばん少ない。炭水化物は{fmt(x['c'])}g"),
+    "kcal_min": ("いちばん低カロリー", lambda x: (x["kcal"], x["price"]),
+                 lambda x, n: f"{fmt(x['kcal'])}kcalは、{n}品の中でいちばん低い"),
+    "price_min": ("いちばん安い", lambda x: (x["price"], x["f"]),
+                  lambda x, n: f"{fmt(x['price'])}円は、{n}品の中でいちばん安い。脂質は{fmt(x['f'])}g"),
+    "p_max": ("たんぱく質がいちばん多い", lambda x: (-x["p"], x["f"]),
+              lambda x, n: f"たんぱく質{fmt(x['p'])}gは、{n}品の中でいちばん多い。脂質は{fmt(x['f'])}g"),
+    "cost_max": ("100円あたりのたんぱく質がいちばん多い", lambda x: (-protein_cost(x), x["price"]),
+                 lambda x, n: f"100円あたりのたんぱく質は{fmt(round(protein_cost(x), 1))}g"),
+}
+
+
+def make_picks(items, kind):
+    """ページに載っている商品の中から「いちばん〇〇」を選ぶ。同じ商品が複数に当てはまればタグをまとめる。"""
+    if len(items) < 2:
+        return []
+    n = len(items)
+    picks = []
+    for rule in PICK_RULES.get(kind, ()):
+        tag, key, note = PICK_DEFS[rule]
+        best = min(items, key=lambda x: (*key(x), x["name"]))
+        for entry in picks:
+            if entry["item"] is best:
+                entry["tags"].append(tag)
+                entry["notes"].append(note(best, n))
+                break
+        else:
+            picks.append({"item": best, "tags": [tag], "notes": [note(best, n)]})
+    return picks
+
+
+def macro_line(product):
+    return (f'<span class="P">P {fmt(product["p"])}</span><span class="F">F {fmt(product["f"])}</span>'
+            f'<span class="C">C {fmt(product["c"])}</span><span>{fmt(product["kcal"])}kcal</span>'
+            f'<span>{fmt(product["price"])}円</span>')
+
+
+def picks_section(feature, selected):
+    items = [x for store in feature["stores"] for x in selected.get(store, [])]
+    picks = make_picks(items, feature["kind"])
+    if not picks:
+        return ""
+    cards = []
+    for entry in picks:
+        x = entry["item"]
+        tags = "".join(f'<span class="tag">{esc(t)}</span>' for t in entry["tags"])
+        store = "" if len(feature["stores"]) == 1 else f'<span class="who">{esc(STORE_SHORT[x["store"]])}</span>'
+        cards.append(f"""<div class="pick">
+  <div class="pick-tags">{tags}{store}</div>
+  <a class="pick-name official-link" href="{esc(x["url"])}" target="_blank" rel="noopener noreferrer">{esc(x["name"])}</a>
+  <div class="nums">{macro_line(x)}</div>
+  <p>{esc("。".join(entry["notes"]))}</p>
+</div>""")
+    return f"""<section class="picks">
+<h2>まず見てほしい{len(picks)}品</h2>
+{"".join(cards)}
+</section>"""
+
+
+def product_table(items, kind):
+    rows = []
+    for x in items:
+        sub = f'{fmt(x["kcal"])}kcal'
+        if kind == "protein_cost":
+            sub += f'・100円あたりP {fmt(round(protein_cost(x), 1))}g'
+        rows.append(f"""<tr><td><a class="official-link" href="{esc(x["url"])}" target="_blank" rel="noopener noreferrer">{esc(x["name"])}</a><small>{sub}</small></td><td class="P">{fmt(x["p"])}</td><td class="F">{fmt(x["f"])}</td><td class="C">{fmt(x["c"])}</td><td class="yen">{fmt(x["price"])}<small>円</small></td></tr>""")
+    return ('<table class="items"><thead><tr><th scope="col">商品名</th><th scope="col">P</th><th scope="col">F</th>'
+            '<th scope="col">C</th><th scope="col">税込</th></tr></thead><tbody>' + "".join(rows) + "</tbody></table>")
 
 
 def product_section(feature, selected):
-    sections = []
-    for store in feature["stores"]:
+    stores = feature["stores"]
+    jump = ""
+    if len(stores) > 1:
+        jump = '<nav class="store-jump" aria-label="お店">' + "".join(
+            f'<a href="#{esc(s)}">{esc(STORE_SHORT[s])}<small>{len(selected.get(s, []))}</small></a>' for s in stores) + "</nav>"
+    parts = []
+    for store in stores:
         items = selected.get(store, [])
         if items:
-            content = "\n".join(product_card(item, feature["kind"]) for item in items)
+            body = product_table(items, feature["kind"])
         else:
-            content = ('<p class="notice">現在の商品データでは、条件に合う掲載対象商品を確認できませんでした。'
-                       '店舗に商品が存在しないという意味ではありません。</p>')
-        sections.append(f"""<section class="store-section" id="{esc(store)}">
-  <h2>{esc(STORES[store])}</h2>
-  <p class="muted">掲載商品：{len(items)}品</p>
-  <div class="product-grid">
-{content}
-  </div>
-</section>""")
-    return "\n".join(sections)
+            body = ('<p class="empty">いまのデータでは、条件に合う商品が見つかりませんでした'
+                    '（お店に無いという意味ではありません）。</p>')
+        head = f'<h3>{esc(STORES[store])}<small>{len(items)}品</small></h3>' if len(stores) > 1 else ""
+        parts.append(f'<section class="store" id="{esc(store)}">{head}{body}</section>')
+    return f"""<section class="all">
+<h2>ぜんぶの一覧</h2>
+{jump}
+{"".join(parts)}
+<p class="small">商品名を押すと各社の公式ページが開きます。</p>
+</section>"""
 
 
 def store_insight(feature, products, selected):
-    """店舗別ページだけの、実データに基づく説明（同じ文章の店名違いにならないように）。"""
+    """店舗別ページだけの、実データに基づく一文（同じ文章の店名違いにならないように）。"""
     if feature["kind"] != "store_food":
         return ""
     store = feature["stores"][0]
@@ -325,26 +392,19 @@ def store_insight(feature, products, selected):
     if not match:
         return ""
     by_cat = Counter(CAT_NAMES.get(x["cat"], x["cat"]) for x in match)
-    cats = "、".join(f"{k} {v}品" for k, v in by_cat.most_common())
-    top = max(match, key=lambda x: (x["p"], -x["f"]))
-    cheap = max(match, key=lambda x: (protein_cost(x), -x["price"]))
-    return f"""<section>
-  <h2>{esc(STORES[store])}のデータから分かること</h2>
-  <p>掲載条件を満たす{esc(STORES[store])}の商品は{len(allp)}品で、そのうち「たんぱく質10g以上・脂質15g以下」は{len(match)}品でした（{esc(cats)}）。</p>
-  <p>たんぱく質がいちばん多いのは「{esc(top["name"])}」（P{fmt(top["p"])}g・F{fmt(top["f"])}g・{fmt(top["price"])}円）。
-  この中で100円当たりのたんぱく質がいちばん多いのは「{esc(cheap["name"])}」（{fmt(round(protein_cost(cheap), 1))}g）でした。</p>
-</section>"""
+    cats = "、".join(f"{k}{v}品" for k, v in by_cat.most_common())
+    return (f'<p class="lead">比べられる{esc(STORES[store])}の商品{len(allp)}品のうち、'
+            f'条件に合うのは{len(match)}品でした（{esc(cats)}）。'
+            f'ここではたんぱく質が多い順に{len(selected.get(store, []))}品を載せています。</p>')
 
 
 def cta(feature=None):
     query = (feature or {}).get("cta_query", "")
     note = (feature or {}).get("cta_note", "")
     href = "/" + query if query else "/"
-    note_html = f'<p class="muted">{esc(note)}</p>' if note else ""
+    note_html = f'<p class="small">{esc(note)}</p>' if note else ""
     return f"""<div class="cta">
-  <p class="cta-title">自分の目標PFCに合うコンビニ飯を探す</p>
-  <p>セブン・ローソン・ファミマに対応。無料・登録不要ですぐに使えます。</p>
-  <a class="cta-button" href="{esc(href)}" data-guide-cta="1">コンビニPFCマッチで探す →</a>
+  <a class="btn" href="{esc(href)}" data-guide-cta="1">{"この条件で" if query else ""}コンビニPFCマッチで探す →</a>
   {note_html}
 </div>"""
 
@@ -355,7 +415,7 @@ def related_links(feature, available):
              for s in feature.get("related", ()) if s in available]
     if not links:
         return ""
-    return '<section class="related"><h2>関連特集</h2><ul>' + "".join(links) + "</ul></section>"
+    return '<section class="related"><h2>ほかの特集</h2><ul>' + "".join(links) + "</ul></section>"
 
 
 def structured_data(title, canonical):
@@ -425,7 +485,7 @@ def render_page(title, description, canonical, content, slug, indexable=True):
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:site" content="@konbini_PFC">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#101113" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="/guide/guide.css">
@@ -433,20 +493,16 @@ def render_page(title, description, canonical, content, slug, indexable=True):
   {build_guide_analytics(GA_MEASUREMENT_ID, slug)}
 </head>
 <body>
-  <header class="site-header">
-    <div class="header-inner">
-      <a class="brand" href="/">コンビニPFCマッチ</a>
-      <nav aria-label="メインメニュー"><a href="/">商品検索</a><a href="/guide/">特集一覧</a></nav>
-    </div>
+  <header class="top">
+    <a class="brand" href="/">コンビニPFCマッチ</a>
+    <nav aria-label="メインメニュー"><a href="/">商品検索</a><a href="/guide/">特集一覧</a></nav>
   </header>
-  <main class="container">
+  <main class="wrap">
 {content}
   </main>
-  <footer class="site-footer">
-    <div class="container">
-      <p>コンビニPFCマッチは個人が運営する非公式の無料サイトです。各コンビニ運営会社との提携・関連はありません。</p>
-      <nav aria-label="運営情報"><a href="/">トップページ</a><a href="/guide/">特集一覧</a><a href="/pages/about.html">運営情報</a><a href="/pages/privacy.html">プライバシーポリシー</a></nav>
-    </div>
+  <footer class="foot">
+    <nav aria-label="運営情報"><a href="/">トップページ</a><a href="/guide/">特集一覧</a><a href="/pages/about.html">このサイトについて</a><a href="/pages/privacy.html">プライバシーポリシー</a></nav>
+    <small>各社とは関係のない非公式の無料サイトです。栄養成分は各社公式サイトの情報をもとにしています。</small>
   </footer>
 </body>
 </html>
@@ -455,49 +511,44 @@ def render_page(title, description, canonical, content, slug, indexable=True):
 
 def render_feature(feature, selected, products, updated, available, indexable):
     total = sum(len(items) for items in selected.values())
-    count_html = ""
-    if feature["kind"] != "article":
-        count_html = (f'<p class="muted">商品データ更新日：{esc(updated.strftime("%Y年%m月%d日"))}'
-                      f' ／ 掲載商品：{total}品</p>')
+    article = feature["kind"] == "article"
+    meta = "" if article else f'<p class="upd">{updated.year}年{updated.month}月{updated.day}日更新 ・ {total}品</p>'
+    notes = ""
+    if feature["sections"]:
+        if article:
+            notes = "\n".join(f"<section class=\"prose\"><h2>{esc(h)}</h2><p>{esc(t)}</p></section>" for h, t in feature["sections"])
+        else:
+            notes = ('<section class="memo"><h2>メモ</h2><ul>'
+                     + "".join(f"<li><b>{esc(h)}</b>{esc(t)}</li>" for h, t in feature["sections"]) + "</ul></section>")
     condition = ""
     if feature["condition"]:
-        condition = (f'<section class="condition"><h2>商品の選定条件</h2><p>{esc(feature["condition"])}</p>'
-                     f'<p>{esc(COMMON_CONDITION)}</p>'
-                     '<p>1つのお店につき最大12品まで掲載しています。</p></section>')
-    editorial = "\n".join(f"<section><h2>{esc(h)}</h2><p>{esc(t)}</p></section>" for h, t in feature["sections"])
-    products_html = product_section(feature, selected) if feature["kind"] != "article" else ""
-    notice = """<section class="disclaimer">
-  <h2>商品情報について</h2>
-  <p>商品情報は各社公式サイトの栄養成分表示をもとに、週1回自動で更新しています。販売地域・在庫・価格・栄養成分は変わることがあるため、購入時は商品パッケージと公式情報をご確認ください。</p>
-  <p>このページの条件は商品を比べるための目安で、個人に合った摂取量や健康効果を示すものではありません。</p>
-</section>"""
-    content = f"""<nav class="breadcrumb" aria-label="パンくずリスト"><a href="/">トップ</a><span>›</span><a href="/guide/">特集</a><span>›</span><span>{esc(feature["h1"])}</span></nav>
+        condition = (f'<p class="small cond">掲載条件：{esc(feature["condition"])}{esc(COMMON_CONDITION)}'
+                     '1つのお店につき12品まで。</p>')
+    content = f"""<nav class="crumb" aria-label="パンくずリスト"><a href="/">トップ</a> ／ <a href="/guide/">特集</a></nav>
 <h1>{esc(feature["h1"])}</h1>
+{meta}
 <p class="lead">{esc(feature["intro"])}</p>
-{count_html}
+{store_insight(feature, products, selected)}
+{"" if article else picks_section(feature, selected)}
+{"" if article else product_section(feature, selected)}
+{notes}
 {cta(feature)}
 {condition}
-{store_insight(feature, products, selected)}
-{products_html}
-{editorial}
-{notice}
-{cta(feature)}
+<p class="small">数字は各社公式サイトの栄養成分表示（週1回自動更新）です。価格・販売地域・栄養成分は変わることがあるので、買うときはパッケージで確認してください。比べるための目安で、健康効果を示すものではありません。</p>
 {related_links(feature, available)}"""
     return render_page(feature["title"], feature["description"], page_url(feature["slug"]), content,
                        feature["slug"], indexable)
 
 
 def render_guide_index(available):
-    cards = [f"""<article class="feature-card">
-  <h2><a href="/guide/{esc(f["slug"])}/">{esc(f["h1"])}</a></h2>
-  <p>{esc(f["description"])}</p>
-</article>""" for f in FEATURES if f["slug"] in available]
-    content = f"""<nav class="breadcrumb" aria-label="パンくずリスト"><a href="/">トップ</a><span>›</span><span>特集一覧</span></nav>
-<h1>コンビニ飯の選び方・PFC特集</h1>
-<p class="lead">セブン・ローソン・ファミマの商品データをもとに、低脂質スイーツ、高たんぱく食品、お店ごとの食事選びなどを紹介します。</p>
-<div class="feature-grid">
-{"".join(cards)}
-</div>
+    items = [f"""<li><a href="/guide/{esc(f["slug"])}/">{esc(f["h1"])}</a><span>{esc(f["description"])}</span></li>"""
+             for f in FEATURES if f["slug"] in available]
+    content = f"""<nav class="crumb" aria-label="パンくずリスト"><a href="/">トップ</a> ／ 特集</nav>
+<h1>コンビニ飯の特集</h1>
+<p class="lead">セブン・ローソン・ファミマの商品データから、条件ごとに商品を並べたページです。</p>
+<ul class="guide-list">
+{"".join(items)}
+</ul>
 {cta()}"""
     return render_page("コンビニ飯の選び方・PFC特集",
                        "セブン・ローソン・ファミマの商品から、栄養成分や価格を比べて食事を探すための特集一覧。",
