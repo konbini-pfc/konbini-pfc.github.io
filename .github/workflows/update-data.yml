@@ -30,10 +30,11 @@ jobs:
         env:
           ONLY: ${{ inputs.only }}
       # ここから下は、どれか1つでも失敗するとコミットせずに止まる（壊れたデータ・ページは公開しない）
-      - name: SEO特集ページのテスト
-        run: python -m pytest -q seo/tests
+      # 新しいデータでページを作り直してからテストする（先にテストすると「ページが古い」で必ず失敗する）
       - name: SEO特集ページの生成
         run: python -m seo.generate
+      - name: SEO特集ページのテスト
+        run: python -m pytest -q seo/tests
       - name: SEO特集ページの整合性確認
         run: python -m seo.generate --check
       - name: 差分の確認

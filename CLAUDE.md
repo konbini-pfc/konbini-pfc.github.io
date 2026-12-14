@@ -83,7 +83,7 @@ cat: `carb`（ごはん・パン・麺）/ `side`（おかず・サラダ）/ `s
 - SEO: 各ページ固有の title/description・canonical・OGP・`twitter:site=@konbini_PFC`・WebPage の JSON-LD。トップは WebSite の JSON-LD。robots.txt は全許可＋Sitemap。noindex は HTML の meta robots で制御
 - トップページ下部（結果の下・フッターの上）に `.seo-guide-section`（`data-seo-guide-link="index"`、普通の `<a href="/guide/">`）
 - sw.js: 特集ページは最新優先のまま。オフラインで保存分が無いときだけ、/guide/ には index.html を返さない
-- 週次ワークフロー: 収集 → `pytest seo/tests` → `seo.generate` → `--check` → `git diff --check` → data/products.json・guide・sitemap.xml を1コミット。どれかが失敗すればコミットしない（collect.py の件数半減チェックも従来どおり）。only=1社でも、3社そろった products.json から生成する
+- 週次ワークフロー: 収集 → `seo.generate` → `pytest seo/tests` → `--check`（2026-12-14 に順番を修正。テストが先だと新データで「生成済みページが古い」と必ず失敗していた） → `git diff --check` → data/products.json・guide・sitemap.xml を1コミット。どれかが失敗すればコミットしない（collect.py の件数半減チェックも従来どおり）。only=1社でも、3社そろった products.json から生成する
 
 ## GA4（特集・計測除外）
 - 特集ページ: guide_open（guide_slug）/ guide_cta_click / guide_product_click。トップ: guide_link_click
