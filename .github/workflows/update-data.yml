@@ -1,8 +1,8 @@
-name: 商品データの週次更新
+name: 商品データの週2回更新
 
 on:
   schedule:
-    - cron: "17 18 * * 0"   # 毎週月曜 3:17（日本時間）
+    - cron: "0 21 * * 1,4"   # 毎週火曜・金曜 6:00（日本時間）
   workflow_dispatch:        # 手動実行ボタン
     inputs:
       only:
@@ -29,19 +29,12 @@ jobs:
         run: python scraper/collect.py --out data/products.json ${ONLY:+--only "$ONLY"}
         env:
           ONLY: ${{ inputs.only }}
-      # ここから下は、どれか1つでも失敗するとコミットせずに止まる（壊れたデータ・ページは公開しない）
-      # 新しいデータでページを作り直してからテストする（先にテストすると「ページが古い」で必ず失敗する）
-      - name: SEO特集ページの生成
-        run: python -m seo.generate
-      - name: SEO特集ページのテスト
-        run: python -m pytest -q seo/tests
-      - name: SEO特集ページの整合性確認
-        run: python -m seo.generate --check
+      # SEO特集は保留。商品更新とは独立させる。
       - name: 差分の確認
         run: git diff --check
       - name: 変更があればコミット
         run: |
-          git add data/products.json guide sitemap.xml
+          git add data/products.json
           if git diff --cached --quiet; then echo "変更なし"; exit 0; fi
           git config user.name "data-bot"
           git config user.email "data-bot@users.noreply.github.com"
